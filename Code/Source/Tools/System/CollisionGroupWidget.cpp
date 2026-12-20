@@ -118,4 +118,4 @@ namespace B3
     } // namespace Editor
 } // namespace B3
 
-#include <Tools/System/moc_CollisionGroupWidget.cpp>
+// #include <Tools/System/moc_CollisionGroupWidget.cpp>

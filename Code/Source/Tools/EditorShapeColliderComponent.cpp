@@ -151,7 +151,7 @@ namespace B3
             if (auto editContext = serializeContext->GetEditContext())
             {
                 editContext->Class<EditorShapeColliderComponent>(
-                    "Box3D Shape Collider", "Creates geometry in the Box3D simulation using primitive shape.")
+                    "Shape Collider", "Creates geometry in the Box3D simulation using primitive shape.")
                     ->ClassElement(AZ::Edit::ClassElements::EditorData, "")
                     ->Attribute(AZ::Edit::Attributes::Category, "Box3D")
                     ->Attribute(AZ::Edit::Attributes::Icon, "Icons/Components/PhysXCollider.svg")
@@ -442,7 +442,9 @@ namespace B3
     {
         m_box3DConfigChangedHandler.Disconnect();
     }
-
+    
+    // TODO: non-uniform scaling is not applied
+    // TODO: create scaled hulls when non-uniform scale is applied
     void EditorShapeColliderComponent::BuildGameEntity(AZ::Entity* gameEntity)
     {
         auto sharedColliderConfig = AZStd::make_shared<Physics::ColliderConfiguration>(m_configuration);
@@ -543,66 +545,66 @@ namespace B3
     void EditorShapeColliderComponent::UpdateCollider()
     {
         UpdateShapeConfiguration();
-        // CreateStaticEditorCollider(); // TODO: This doubles the body that is created by a body component
+        CreateStaticEditorCollider();
         Physics::ColliderComponentEventBus::Event(GetEntityId(), &Physics::ColliderComponentEvents::OnColliderChanged);
     }
 
     void EditorShapeColliderComponent::CreateStaticEditorCollider()
     {
-        // m_cachedAabbDirty = true;
-        //
-        // if (!GetEntity()->FindComponent<EditorStaticRigidBodyComponent>())
-        // {
-        //     // m_colliderDebugDraw.ClearCachedGeometry();
-        //     return;
-        // }
-        //
-        // AZ::Transform colliderTransform = GetWorldTM();
-        // colliderTransform.ExtractUniformScale();
-        // AzPhysics::StaticRigidBodyConfiguration configuration;
-        // configuration.m_orientation = colliderTransform.GetRotation();
-        // configuration.m_position = colliderTransform.GetTranslation();
-        // configuration.m_entityId = GetEntityId();
-        // configuration.m_debugName = GetEntity()->GetName();
-        //
-        // AZStd::shared_ptr<Physics::ColliderConfiguration> colliderConfig = AZStd::make_shared<Physics::ColliderConfiguration>(
-        //     GetColliderConfigurationScaled());
-        // AZStd::shared_ptr<Physics::ShapeConfiguration> shapeConfig = m_proxyShapeConfiguration.CloneCurrent();
-        //
-        // if (m_proxyShapeConfiguration.IsNonUniformlyScaledPrimitive() || m_proxyShapeConfiguration.IsCylinderConfig())
-        // {
-        //     auto convexConfig = Utils::CreateConvexPointsFromPrimitive(GetColliderConfiguration(), *(shapeConfig.get()),
-        //         m_proxyShapeConfiguration.m_subdivisionLevel, shapeConfig->m_scale);
-        //     Physics::ColliderConfiguration colliderConfigurationNoOffset = *colliderConfig;
-        //     colliderConfigurationNoOffset.m_rotation = AZ::Quaternion::CreateIdentity();
-        //     colliderConfigurationNoOffset.m_position = AZ::Vector3::CreateZero();
-        //
-        //     if (convexConfig.has_value())
-        //     {
-        //         AZStd::shared_ptr<Physics::Shape> shape = AZ::Interface<Physics::System>::Get()->CreateShape(
-        //             colliderConfigurationNoOffset, convexConfig.value());
-        //         configuration.m_colliderAndShapeData = shape;
-        //     }
-        // }
-        // else
-        // {
-        //     configuration.m_colliderAndShapeData = AzPhysics::ShapeColliderPair(colliderConfig, shapeConfig);
-        // }
-        //
-        // if (m_sceneInterface)
-        // {
-        //     //remove the previous body if any
-        //     if (m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-        //     {
-        //         m_sceneInterface->RemoveSimulatedBody(m_editorSceneHandle, m_editorBodyHandle);
-        //     }
-        //     
-        //     m_editorBodyHandle = m_sceneInterface->AddSimulatedBody(m_editorSceneHandle, &configuration);
-        // }
+        m_cachedAabbDirty = true;
+        
+        if (!GetEntity()->FindComponent<EditorStaticRigidBodyComponent>())
+        {
+            m_colliderDebugDraw.ClearCachedGeometry();
+            return;
+        }
+        
+        AZ::Transform colliderTransform = GetWorldTM();
+        colliderTransform.ExtractUniformScale();
+        AzPhysics::StaticRigidBodyConfiguration configuration;
+        configuration.m_orientation = colliderTransform.GetRotation();
+        configuration.m_position = colliderTransform.GetTranslation();
+        configuration.m_entityId = GetEntityId();
+        configuration.m_debugName = GetEntity()->GetName();
+        
+        AZStd::shared_ptr<Physics::ColliderConfiguration> colliderConfig = AZStd::make_shared<Physics::ColliderConfiguration>(
+            GetColliderConfigurationScaled());
+        AZStd::shared_ptr<Physics::ShapeConfiguration> shapeConfig = m_proxyShapeConfiguration.CloneCurrent();
+        
+        if (m_proxyShapeConfiguration.IsNonUniformlyScaledPrimitive() || m_proxyShapeConfiguration.IsCylinderConfig())
+        {
+            auto convexConfig = Utils::CreateConvexPointsFromPrimitive(GetColliderConfiguration(), *(shapeConfig.get()),
+                m_proxyShapeConfiguration.m_subdivisionLevel, shapeConfig->m_scale);
+            Physics::ColliderConfiguration colliderConfigurationNoOffset = *colliderConfig;
+            colliderConfigurationNoOffset.m_rotation = AZ::Quaternion::CreateIdentity();
+            colliderConfigurationNoOffset.m_position = AZ::Vector3::CreateZero();
+        
+            if (!convexConfig.empty())
+            {
+                // AZStd::shared_ptr<Physics::Shape> shape = AZ::Interface<Physics::System>::Get()->CreateShape(
+                //     colliderConfigurationNoOffset, convexConfig.value()); // TODO: can't build this yet as it's just a point vector
+                // configuration.m_colliderAndShapeData = shape;
+            }
+        }
+        else
+        {
+            configuration.m_colliderAndShapeData = AzPhysics::ShapeColliderPair(colliderConfig, shapeConfig);
+        }
+        
+        if (m_sceneInterface)
+        {
+            //remove the previous body if any
+            if (m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+            {
+                m_sceneInterface->RemoveSimulatedBody(m_editorSceneHandle, m_editorBodyHandle);
+            }
+            
+            m_editorBodyHandle = m_sceneInterface->AddSimulatedBody(m_editorSceneHandle, &configuration);
+        }
 
-        // m_colliderDebugDraw.ClearCachedGeometry();
+        m_colliderDebugDraw.ClearCachedGeometry();
 
-        // AzPhysics::SimulatedBodyComponentRequestsBus::Handler::BusConnect(GetEntityId());
+        AzPhysics::SimulatedBodyComponentRequestsBus::Handler::BusConnect(GetEntityId());
     }
 
     void EditorShapeColliderComponent::BuildDebugDrawMesh() const
@@ -798,74 +800,74 @@ namespace B3
         shapeConfiguration.m_scale = GetWorldTM().ExtractUniformScale() * m_cachedNonUniformScale;
     }
 
-    // void EditorShapeColliderComponent::EnablePhysics()
-    // {
-    //     if (!IsPhysicsEnabled())
-    //     {
-    //         UpdateCollider();
-    //     }
-    // }
-    //
-    // void EditorShapeColliderComponent::DisablePhysics()
-    // {
-    //     if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-    //     {
-    //         m_sceneInterface->RemoveSimulatedBody(m_editorSceneHandle, m_editorBodyHandle);
-    //     }
-    // }
-    //
-    // bool EditorShapeColliderComponent::IsPhysicsEnabled() const
-    // {
-    //     if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-    //     {
-    //         if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
-    //         {
-    //             return body->m_simulating;
-    //         }
-    //     }
-    //     return false;
-    // }
-    //
-    // AZ::Aabb EditorShapeColliderComponent::GetAabb() const
-    // {
-    //     if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-    //     {
-    //         if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
-    //         {
-    //             return body->GetAabb();
-    //         }
-    //     }
-    //     return AZ::Aabb::CreateNull();
-    // }
-    //
-    // AzPhysics::SimulatedBody* EditorShapeColliderComponent::GetSimulatedBody()
-    // {
-    //     if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-    //     {
-    //         if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
-    //         {
-    //             return body;
-    //         }
-    //     }
-    //     return nullptr;
-    // }
-    //
-    // AzPhysics::SimulatedBodyHandle EditorShapeColliderComponent::GetSimulatedBodyHandle() const
-    // {
-    //     return m_editorBodyHandle;
-    // }
-    //
-    // AzPhysics::SceneQueryHit EditorShapeColliderComponent::RayCast(const AzPhysics::RayCastRequest& request)
-    // {
-    //     if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
-    //     {
-    //         if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
-    //         {
-    //             return body->RayCast(request);
-    //         }
-    //     }
-    //     return AzPhysics::SceneQueryHit();
-    // }
+    void EditorShapeColliderComponent::EnablePhysics()
+    {
+        if (!IsPhysicsEnabled())
+        {
+            UpdateCollider();
+        }
+    }
+    
+    void EditorShapeColliderComponent::DisablePhysics()
+    {
+        if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            m_sceneInterface->RemoveSimulatedBody(m_editorSceneHandle, m_editorBodyHandle);
+        }
+    }
+    
+    bool EditorShapeColliderComponent::IsPhysicsEnabled() const
+    {
+        if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
+            {
+                return body->m_simulating;
+            }
+        }
+        return false;
+    }
+    
+    AZ::Aabb EditorShapeColliderComponent::GetAabb() const
+    {
+        if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
+            {
+                return body->GetAabb();
+            }
+        }
+        return AZ::Aabb::CreateNull();
+    }
+    
+    AzPhysics::SimulatedBody* EditorShapeColliderComponent::GetSimulatedBody()
+    {
+        if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
+            {
+                return body;
+            }
+        }
+        return nullptr;
+    }
+    
+    AzPhysics::SimulatedBodyHandle EditorShapeColliderComponent::GetSimulatedBodyHandle() const
+    {
+        return m_editorBodyHandle;
+    }
+    
+    AzPhysics::SceneQueryHit EditorShapeColliderComponent::RayCast(const AzPhysics::RayCastRequest& request)
+    {
+        if (m_sceneInterface && m_editorBodyHandle != AzPhysics::InvalidSimulatedBodyHandle)
+        {
+            if (auto* body = m_sceneInterface->GetSimulatedBodyFromHandle(m_editorSceneHandle, m_editorBodyHandle))
+            {
+                return body->RayCast(request);
+            }
+        }
+        return AzPhysics::SceneQueryHit();
+    }
 
     bool EditorShapeColliderComponent::IsTrigger()
     {
@@ -1023,7 +1025,7 @@ namespace B3
         // This is always done to create a debug mesh
         if (m_proxyShapeConfiguration.IsCylinderConfig())
         {
-            UpdateCylinderCookedMesh();
+            UpdateCylinderCookedMesh(); // TODO: We don't need to cook cylinders. They are created at runtime with convenience functions as hulls
         }
         
         if (!m_proxyShapeConfiguration.m_hasNonUniformScale)
@@ -1125,7 +1127,7 @@ namespace B3
             AZ_Error("Box3D", false, "Box3D cooking of capsule mesh data failed")
             return;
         }
-            
+        
         m_proxyShapeConfiguration.m_cookedMesh.SetCookedMeshData(nullptr, 0, Physics::CookedMeshShapeConfiguration::MeshType::Convex); // Only way to set mesh type
         m_proxyShapeConfiguration.m_cookedMesh.SetCachedNativeMesh(capsuleHull);
     }

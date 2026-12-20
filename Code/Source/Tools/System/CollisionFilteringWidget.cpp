@@ -74,4 +74,4 @@ namespace B3
     }
 }
 
-#include <Tools/System/moc_CollisionFilteringWidget.cpp>
+// #include <Tools/System/moc_CollisionFilteringWidget.cpp>

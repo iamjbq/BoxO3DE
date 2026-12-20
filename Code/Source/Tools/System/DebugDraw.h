@@ -10,6 +10,8 @@
 #include <BoxO3DE/Debug/Box3DDebugConfiguration.h>
 #include <BoxO3DE/Debug/Box3DDebugInterface.h>
 
+#include <box3d/box3d.h>
+
 namespace AZ
 {
     class ReflectContext;

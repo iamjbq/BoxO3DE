@@ -433,7 +433,7 @@ namespace B3
             if (editContext)
             {
                 editContext->Class<EditorRigidBodyComponent>(
-                    "Box3D Dynamic Rigid Body", "The entity behaves as a movable rigid body in Box3D.")
+                    "Dynamic Rigid Body", "The entity behaves as a movable rigid body in Box3D.")
                     ->ClassElement(AZ::Edit::ClassElements::EditorData, "")
                     ->Attribute(AZ::Edit::Attributes::Category, "Box3D")
                     ->Attribute(AZ::Edit::Attributes::Icon, "Icons/Components/PhysXRigidBody.svg")

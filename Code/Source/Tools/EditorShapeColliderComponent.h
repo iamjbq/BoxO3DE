@@ -45,7 +45,7 @@ namespace B3
     //     Physics::ConvexHullShapeConfiguration m_configuration;
     // };
     
-    AZ::u8 m_subdivisionCount = Physics::ShapeConstants::DefaultCylinderSubdivisionCount;
+    // AZ::u8 m_subdivisionCount = Physics::ShapeConstants::DefaultCylinderSubdivisionCount;
 
     //! Proxy container for only displaying a specific shape configuration depending on the shapeType selected.
     struct EditorProxyShapeConfig
@@ -97,7 +97,7 @@ namespace B3
         , private B3::ColliderShapeRequestBus::Handler
         , private B3::EditorColliderComponentRequestBus::Handler
         , private B3::EditorPrimitiveColliderComponentRequestBus::Handler
-        // , private AzPhysics::SimulatedBodyComponentRequestsBus::Handler
+        , private AzPhysics::SimulatedBodyComponentRequestsBus::Handler
         , public AzFramework::BoundsRequestBus::Handler
     {
     public:
@@ -204,16 +204,15 @@ namespace B3
 
         AZ::u32 OnConfigurationChanged();
         void UpdateShapeConfigurationScale();
-
-        // TODO: We don't want colliders creating separate rigid bodies
+        
         // AzPhysics::SimulatedBodyComponentRequestsBus::Handler overrides ...
-        // void EnablePhysics() override;
-        // void DisablePhysics() override;
-        // bool IsPhysicsEnabled() const override;
-        // AZ::Aabb GetAabb() const override;
-        // AzPhysics::SimulatedBody* GetSimulatedBody() override;
-        // AzPhysics::SimulatedBodyHandle GetSimulatedBodyHandle() const override;
-        // AzPhysics::SceneQueryHit RayCast(const AzPhysics::RayCastRequest& request) override;
+        void EnablePhysics() override;
+        void DisablePhysics() override;
+        bool IsPhysicsEnabled() const override;
+        AZ::Aabb GetAabb() const override;
+        AzPhysics::SimulatedBody* GetSimulatedBody() override;
+        AzPhysics::SimulatedBodyHandle GetSimulatedBodyHandle() const override;
+        AzPhysics::SceneQueryHit RayCast(const AzPhysics::RayCastRequest& request) override;
 
         // Update the cylinder collider convex hulls as cooked mesh configs which hold b3HullData*
         void UpdateSphereCookedMesh();

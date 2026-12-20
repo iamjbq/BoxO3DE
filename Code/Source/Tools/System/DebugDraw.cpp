@@ -11,6 +11,7 @@
 #include <LmbrCentral/Geometry/GeometrySystemComponentBus.h>
 #include <Utils.h>
 
+#include <Tools/System/EditorWindow.h>
 #include <BoxO3DE/Material/Box3DMaterial.h>
 #include <BoxO3DE/Debug/Box3DDebugInterface.h>
 #include <BoxO3DE/MathConversions.h>

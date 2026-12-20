@@ -46,16 +46,17 @@ namespace B3
         b3ShapeId CreateBox3DShapeFromConfig(
             const Physics::ColliderConfiguration& colliderConfiguration,
             const Physics::ShapeConfiguration& shapeConfiguration,
-            const b3ShapeDef& shapeDef, 
+            const b3ShapeDef& shapeDef,
             const b3BodyId& bodyId
-            )
+        )
         {
             b3ShapeId newShapeId = b3_nullShapeId;
-            
+
             if (!shapeConfiguration.m_scale.IsGreaterThan(AZ::Vector3::CreateZero()))
             {
-                AZ_Error("Box3D Utils", false, "Negative or zero values are invalid for shape configuration scale values %s",
-                    AZStd::to_string(shapeConfiguration.m_scale).c_str())
+                AZ_Error("Box3D Utils", false,
+                         "Negative or zero values are invalid for shape configuration scale values %s",
+                         AZStd::to_string(shapeConfiguration.m_scale).c_str())
                 return newShapeId;
             }
 
@@ -71,7 +72,7 @@ namespace B3
                     if (sphereConfig.m_radius <= 0.0f)
                     {
                         AZ_Error("Box3D Utils", false, "Invalid radius value: %f", sphereConfig.m_radius)
-                        
+
                         break;
                     }
 
@@ -96,7 +97,7 @@ namespace B3
                         AZ_Error("Box3D Utils", false,
                                  "Negative or zero values are invalid for capsule dimensions (height: %f, radius: %f)",
                                  capsuleConfig.m_height, capsuleConfig.m_radius)
-                        
+
                         break;
                     }
 
@@ -106,10 +107,10 @@ namespace B3
                         AZ_Warning("Box3D", halfHeight < 0.0f,
                                    "Height must exceed twice the radius in capsule configuration (height: %f, radius: %f)",
                                    capsuleConfig.m_height, capsuleConfig.m_radius)
-                        
+
                         halfHeight = std::numeric_limits<float>::epsilon();
                     }
-                    
+
                     AZ::Vector3 axis = colliderConfiguration.m_rotation.TransformVector(AZ::Vector3::CreateAxisZ());
                     b3Capsule capsule;
                     capsule.center1 = Box3DMathConvert(colliderConfiguration.m_position - axis * halfHeight);
@@ -128,7 +129,7 @@ namespace B3
                     {
                         AZ_Error("Box3D Utils", false, "Negative or zero values are invalid for box dimensions %s",
                                  AZStd::to_string(boxConfig.m_dimensions).c_str())
-                        
+
                         break;
                     }
                     // TODO: we aren't using vertices correctly. Need to create a hull and store all values in ConvexHullConfiguration
@@ -137,7 +138,8 @@ namespace B3
                         Box3DMathConvert(colliderConfiguration.m_position, colliderConfiguration.m_rotation),
                         Box3DMathConvert(boxConfig.m_scale)
                     );
-                    newShapeId = b3CreateHullShape(bodyId, &shapeDef, &box.base); // b3BoxHull values are stack/struct-allocated and must not be freed
+                    newShapeId = b3CreateHullShape(bodyId, &shapeDef, &box.base);
+                    // b3BoxHull values are stack/struct-allocated and must not be freed
                     if (b3Shape_IsValid(newShapeId))
                         success = true;
                     break;
@@ -149,7 +151,8 @@ namespace B3
                     // float height = cylinderConfig.m_height * cylinderConfig.m_scale.GetZ();
                     // float radius = cylinderConfig.m_radius * AZ::GetMax(cylinderConfig.m_scale.GetX(),
                     //                                                    cylinderConfig.m_scale.GetY());
-                    float height = cylinderConfig.m_height; // With b3CreateTransformedHullShape we don't need to pre-scale
+                    float height = cylinderConfig.m_height;
+                    // With b3CreateTransformedHullShape we don't need to pre-scale
                     float radius = cylinderConfig.m_radius;
 
                     if (height <= 0.0f || radius <= 0.0f)
@@ -157,17 +160,19 @@ namespace B3
                         AZ_Error("Box3D Utils", false,
                                  "Negative or zero values are invalid for cylinder dimensions (height: %f, radius: %f)",
                                  cylinderConfig.m_height, cylinderConfig.m_radius)
-                        
+
                         break;
                     }
-                    
+
                     b3HullData* cylinder = b3CreateCylinder(height, radius, 0.0f, cylinderConfig.m_subdivisionCount);
                     if (cylinder == nullptr)
                     {
                         AZ_Error("Box3D Utils", false, "Cylinder hull data was null.")
                     }
-                    b3Transform transform = Box3DMathConvert(colliderConfiguration.m_position, colliderConfiguration.m_rotation);
-                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, cylinder, transform, Box3DMathConvert(cylinderConfig.m_scale));
+                    b3Transform transform = Box3DMathConvert(colliderConfiguration.m_position,
+                                                             colliderConfiguration.m_rotation);
+                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, cylinder, transform,
+                                                              Box3DMathConvert(cylinderConfig.m_scale));
                     if (b3Shape_IsValid(newShapeId))
                         success = true;
                     b3DestroyHull(cylinder); // Heap allocated and must be freed manually
@@ -175,31 +180,44 @@ namespace B3
                 }
             case Physics::ShapeType::ConvexHull:
                 {
-                    const Physics::ConvexHullShapeConfiguration& convexHullConfig = static_cast<const Physics::ConvexHullShapeConfiguration&>(shapeConfiguration);
-                    
+                    const Physics::ConvexHullShapeConfiguration& convexHullConfig = static_cast<const
+                        Physics::ConvexHullShapeConfiguration&>(shapeConfiguration);
+
                     if (convexHullConfig.m_vertexCount < 4)
                     {
-                        AZ_Error("Box3D Utils", false, "Insufficient points to create hull: %u", convexHullConfig.m_vertexCount)
-                        
+                        AZ_Error("Box3D Utils", false, "Insufficient points to create hull: %u",
+                                 convexHullConfig.m_vertexCount)
+
                         break;
                     }
                     
+                    const AZStd::vector<AZ::Vector3>* hullPoints = static_cast<const AZStd::vector<AZ::Vector3>*>(convexHullConfig.m_vertexData);
+                    
+                    AZStd::vector<b3Vec3> b3Points;
+                    b3Points.reserve(convexHullConfig.m_vertexCount);
+            
+                    for (const auto& point : hullPoints)
+                    {
+                        b3Points.push_back(Box3DMathConvert(point));
+                    }
+
                     b3HullData* hull = b3CreateHull(
-                        static_cast<const b3Vec3*>(convexHullConfig.m_vertexData),
+                        b3Points.data(),
                         static_cast<int>(convexHullConfig.m_vertexCount),
                         static_cast<int>(convexHullConfig.m_vertexCount)
-                        );
+                    );
                     if (hull == nullptr)
                     {
                         AZ_Warning("Box3D Rigid Body", false, "Created hull data was null.")
                     }
-                    b3Transform transform = Box3DMathConvert(colliderConfiguration.m_position, colliderConfiguration.m_rotation);
-                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, hull, transform, Box3DMathConvert(convexHullConfig.m_scale));
+                    b3Transform transform = Box3DMathConvert(colliderConfiguration.m_position,
+                                                             colliderConfiguration.m_rotation);
+                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, hull, transform,
+                                                              Box3DMathConvert(convexHullConfig.m_scale));
                     if (b3Shape_IsValid(newShapeId))
                         success = true;
                     b3DestroyHull(hull);
                     break;
-                    
                 }
             case Physics::ShapeType::TriangleMesh:
                 {
@@ -209,14 +227,14 @@ namespace B3
                 {
                     const Physics::CookedMeshShapeConfiguration& constCookedMeshShapeConfig =
                         static_cast<const Physics::CookedMeshShapeConfiguration&>(shapeConfiguration);
-                    
+
                     // We are deliberately removing the const off of the ShapeConfiguration here because we're going to change the cached
                     // native mesh pointer that gets stored in the configuration.
                     Physics::CookedMeshShapeConfiguration& cookedMeshShapeConfig =
                         const_cast<Physics::CookedMeshShapeConfiguration&>(constCookedMeshShapeConfig);
-                    
+
                     b3HullData* nativeMeshObject = nullptr;
-                    
+
                     // Use the cached mesh object if it is there, otherwise create one and save in the shape configuration
                     if (cookedMeshShapeConfig.GetCachedNativeMesh())
                     {
@@ -240,14 +258,15 @@ namespace B3
                     //         return false;
                     //     }
                     // }
-                    
+
                     if (nativeMeshObject == nullptr)
                     {
                         AZ_Warning("Box3D Rigid Body", false, "Cached cooked mesh object was null.")
                     }
-                    
+
                     // Convex mesh points are already transformed so we just scale here
-                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, nativeMeshObject, b3Transform_identity, Box3DMathConvert(cookedMeshShapeConfig.m_scale));
+                    newShapeId = b3CreateTransformedHullShape(bodyId, &shapeDef, nativeMeshObject, b3Transform_identity,
+                                                              Box3DMathConvert(cookedMeshShapeConfig.m_scale));
                     if (b3Shape_IsValid(newShapeId))
                         success = true;
                     b3DestroyHull(nativeMeshObject);
@@ -299,7 +318,7 @@ namespace B3
                 AZ_Warning("Box3D Rigid Body", false, "Shape not supported in Box3D. Shape Type: %d", shapeType)
                 break;
             }
-                    
+
             if (success)
             {
                 // Do something
@@ -310,7 +329,8 @@ namespace B3
         AzPhysics::Scene* GetDefaultScene()
         {
             AzPhysics::SceneHandle sceneHandle;
-            Physics::DefaultWorldBus::BroadcastResult(sceneHandle, &Physics::DefaultWorldRequests::GetDefaultSceneHandle);
+            Physics::DefaultWorldBus::BroadcastResult(sceneHandle,
+                                                      &Physics::DefaultWorldRequests::GetDefaultSceneHandle);
 
             if (auto* physicsSystem = AZ::Interface<AzPhysics::SystemInterface>::Get())
             {
@@ -323,7 +343,8 @@ namespace B3
             return nullptr;
         }
 
-        AZStd::optional<Physics::CookedMeshShapeConfiguration> CreateCookedMeshConfiguration(const AZStd::vector<AZ::Vector3>& points, const AZ::Vector3& scale)
+        AZStd::optional<Physics::CookedMeshShapeConfiguration> CreateCookedMeshConfiguration(
+            const AZStd::vector<AZ::Vector3>& points, const AZ::Vector3& scale)
         {
             Physics::CookedMeshShapeConfiguration shapeConfig;
 
@@ -333,27 +354,28 @@ namespace B3
             //     points.data(), aznumeric_cast<AZ::u32>(points.size()), cookedData);
             // shapeConfig.SetCookedMeshData(cookedData.data(), cookedData.size(),
             //     Physics::CookedMeshShapeConfiguration::MeshType::Convex);
-            
+
             // Convert to native b3Vec3 array and create hull
             AZStd::vector<b3Vec3> b3Points;
             b3Points.reserve(points.size());
-            
+
             for (const auto& point : points)
             {
                 b3Points.push_back(Box3DMathConvert(point));
             }
-            
+
             int size = static_cast<int>(b3Points.size());
             b3HullData* convexHull = b3CreateHull(b3Points.data(), size, size);
             cookingResult = convexHull == nullptr;
-            
+
             if (cookingResult)
             {
                 AZ_Error("Box3D", false, "Box3D cooking of mesh data failed")
                 return {};
             }
-            
-            shapeConfig.SetCookedMeshData(nullptr, 0, Physics::CookedMeshShapeConfiguration::MeshType::Convex); // Only way to set mesh type
+
+            shapeConfig.SetCookedMeshData(nullptr, 0, Physics::CookedMeshShapeConfiguration::MeshType::Convex);
+            // Only way to set mesh type
             shapeConfig.SetCachedNativeMesh(convexHull);
             shapeConfig.m_scale = scale;
             return shapeConfig;
@@ -369,7 +391,8 @@ namespace B3
         AZ::Vector3 GetNonUniformScale(AZ::EntityId entityId)
         {
             AZ::Vector3 nonUniformScale = AZ::Vector3::CreateOne();
-            AZ::NonUniformScaleRequestBus::EventResult(nonUniformScale, entityId, &AZ::NonUniformScaleRequests::GetScale);
+            AZ::NonUniformScaleRequestBus::EventResult(nonUniformScale, entityId,
+                                                       &AZ::NonUniformScaleRequests::GetScale);
             return nonUniformScale;
         }
 
@@ -379,10 +402,13 @@ namespace B3
         }
 
         void CreateShapesFromAsset(const Physics::PhysicsAssetShapeConfiguration& assetConfiguration,
-            const Physics::ColliderConfiguration& originalColliderConfiguration, bool hasNonUniformScale,
-            AZ::u8 subdivisionLevel, AZStd::vector<AZStd::shared_ptr<Physics::Shape>>& resultingShapes)
+                                   const Physics::ColliderConfiguration& originalColliderConfiguration,
+                                   bool hasNonUniformScale,
+                                   AZ::u8 subdivisionLevel,
+                                   AZStd::vector<AZStd::shared_ptr<Physics::Shape>>& resultingShapes)
         {
-            AZ_UNUSED_5(assetConfiguration, originalColliderConfiguration, hasNonUniformScale, subdivisionLevel, resultingShapes);
+            AZ_UNUSED_5(assetConfiguration, originalColliderConfiguration, hasNonUniformScale, subdivisionLevel,
+                        resultingShapes);
             // AzPhysics::ShapeColliderPairList resultingColliderShapeConfigs;
             // GetColliderShapeConfigsFromAsset(assetConfiguration, originalColliderConfiguration,
             //     hasNonUniformScale, subdivisionLevel, resultingColliderShapeConfigs);
@@ -486,108 +512,119 @@ namespace B3
             const Physics::ShapeConfiguration& primitiveShapeConfig, AZ::u8 subdivisionLevel,
             [[maybe_unused]] const AZ::Vector3& scale)
         {
-            AZ::u8 subdivisionLevelClamped = AZ::GetClamp(subdivisionLevel, MinCapsuleSubdivisionLevel, MaxCapsuleSubdivisionLevel);
-            
+            AZ::u8 subdivisionLevelClamped = AZ::GetClamp(subdivisionLevel, MinCapsuleSubdivisionLevel,
+                                                          MaxCapsuleSubdivisionLevel);
+
             // We transform points but don't scale until shape creation or debug mesh display
-            auto applyColliderOffset = [&colliderConfig](const AZ::Vector3 point) {
+            auto applyColliderOffset = [&colliderConfig](const AZ::Vector3 point)
+            {
                 return colliderConfig.m_rotation.TransformVector(point) + colliderConfig.m_position;
             };
-            
-            // Physics::CookedMeshShapeConfiguration convexConfig;
-            
+
+            // TODO: this might be better to return a ConvexHullShapeConfiguration
+            Physics::ConvexHullShapeConfiguration shapeConfig;
+            shapeConfig.m_vertexStride = sizeof(AZ::Vector3);
+
             switch (primitiveShapeConfig.GetShapeType())
             {
             case Physics::ShapeType::Box:
-            {
-                auto boxConfig = static_cast<const Physics::BoxShapeConfiguration&>(primitiveShapeConfig);
-                AZStd::vector<AZ::Vector3> points;
-                    
-                points.reserve(8);
-                const float x = 0.5f * boxConfig.m_dimensions.GetX();
-                const float y = 0.5f * boxConfig.m_dimensions.GetY();
-                const float z = 0.5f * boxConfig.m_dimensions.GetZ();
-                points.push_back(applyColliderOffset(AZ::Vector3(-x, -y, -z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(-x, -y, +z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(-x, +y, -z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(-x, +y, +z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(+x, -y, -z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(+x, -y, +z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(+x, +y, -z)));
-                points.push_back(applyColliderOffset(AZ::Vector3(+x, +y, +z)));
+                {
+                    auto boxConfig = static_cast<const Physics::BoxShapeConfiguration&>(primitiveShapeConfig);
+                    AZStd::vector<AZ::Vector3> points;
+       
+                    points.reserve(8);
+                    const float x = 0.5f * boxConfig.m_dimensions.GetX();
+                    const float y = 0.5f * boxConfig.m_dimensions.GetY();
+                    const float z = 0.5f * boxConfig.m_dimensions.GetZ();
+                    points.push_back(applyColliderOffset(AZ::Vector3(-x, -y, -z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(-x, -y, +z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(-x, +y, -z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(-x, +y, +z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(+x, -y, -z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(+x, -y, +z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(+x, +y, -z)));
+                    points.push_back(applyColliderOffset(AZ::Vector3(+x, +y, +z)));
 
-                // return CreateCookedMeshConfiguration(points, scale);
-                return points;
-            }
+                    shapeConfig.m_vertexData = &points;
+                    shapeConfig.m_vertexCount = points.size();
+                    return points;
+                }
             case Physics::ShapeType::Capsule:
-            {
-                auto capsuleConfig = static_cast<const Physics::CapsuleShapeConfiguration&>(primitiveShapeConfig);
-                AZStd::vector<AZ::Vector3> points;
-                    
-                const AZ::u8 numLayers = subdivisionLevelClamped;
-                const AZ::u8 numPerLayer = 4 * subdivisionLevelClamped;
-                points.reserve(2 * numLayers * numPerLayer + 2);
-                points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(0.5f * capsuleConfig.m_height)));
-                points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(-0.5f * capsuleConfig.m_height)));
-                for (AZ::u8 layerIndex = 0; layerIndex < numLayers; layerIndex++)
                 {
-                    const float theta = (layerIndex + 1) * AZ::Constants::HalfPi / aznumeric_cast<float>(numLayers);
-                    const float layerRadius = capsuleConfig.m_radius * AZ::Sin(theta);
-                    const float layerHeight = 0.5f * capsuleConfig.m_height + capsuleConfig.m_radius * (AZ::Cos(theta) - 1.0f);
-                    for (AZ::u8 radialIndex = 0; radialIndex < numPerLayer; radialIndex++)
-                    {
-                        const float phi = radialIndex * AZ::Constants::TwoPi / aznumeric_cast<float>(numPerLayer);
-                        points.push_back(applyColliderOffset(AZ::Vector3(
-                            layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), layerHeight)));
-                        points.push_back(applyColliderOffset(AZ::Vector3(
-                            layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), -layerHeight)));
-                    }
-                }
-                    
-                // return CreateCookedMeshConfiguration(points, scale);
-                return points;
-            }
-            case Physics::ShapeType::Sphere:
-            {
-                auto sphereConfig = static_cast<const Physics::SphereShapeConfiguration&>(primitiveShapeConfig);
-                AZStd::vector<AZ::Vector3> points;
-                    
-                const AZ::u8 numLayers = 2 * subdivisionLevelClamped;
-                const AZ::u8 numPerLayer = 4 * subdivisionLevelClamped;
-                points.reserve((numLayers - 1) * numPerLayer + 2);
-                points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(sphereConfig.m_radius)));
-                points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(-sphereConfig.m_radius)));
+                    auto capsuleConfig = static_cast<const Physics::CapsuleShapeConfiguration&>(primitiveShapeConfig);
+                    AZStd::vector<AZ::Vector3> points;
 
-                for (AZ::u8 layerIndex = 1; layerIndex < numLayers; layerIndex++)
-                {
-                    const float theta = layerIndex * AZ::Constants::Pi / aznumeric_cast<float>(numLayers);
-                    const float layerRadius = sphereConfig.m_radius * AZ::Sin(theta);
-                    const float layerHeight = sphereConfig.m_radius * AZ::Cos(theta);
-                    for (AZ::u8 radialIndex = 0; radialIndex < numPerLayer; radialIndex++)
+                    const AZ::u8 numLayers = subdivisionLevelClamped;
+                    const AZ::u8 numPerLayer = 4 * subdivisionLevelClamped;
+                    points.reserve(2 * numLayers * numPerLayer + 2);
+                    points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(0.5f * capsuleConfig.m_height)));
+                    points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(-0.5f * capsuleConfig.m_height)));
+                    for (AZ::u8 layerIndex = 0; layerIndex < numLayers; layerIndex++)
                     {
-                        const float phi = radialIndex * AZ::Constants::TwoPi / aznumeric_cast<float>(numPerLayer);
-                        points.push_back(applyColliderOffset(AZ::Vector3(
-                            layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), layerHeight)));
+                        const float theta = (layerIndex + 1) * AZ::Constants::HalfPi / aznumeric_cast<float>(numLayers);
+                        const float layerRadius = capsuleConfig.m_radius * AZ::Sin(theta);
+                        const float layerHeight = 0.5f * capsuleConfig.m_height + capsuleConfig.m_radius * (
+                            AZ::Cos(theta) - 1.0f);
+                        for (AZ::u8 radialIndex = 0; radialIndex < numPerLayer; radialIndex++)
+                        {
+                            const float phi = radialIndex * AZ::Constants::TwoPi / aznumeric_cast<float>(numPerLayer);
+                            points.push_back(applyColliderOffset(AZ::Vector3(
+                                layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), layerHeight)));
+                            points.push_back(applyColliderOffset(AZ::Vector3(
+                                layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), -layerHeight)));
+                        }
                     }
+
+                    shapeConfig.m_vertexData = &points;
+                    shapeConfig.m_vertexCount = points.size();
+                    return points;
                 }
-                
-                // return CreateCookedMeshConfiguration(points, scale);
-                return points;
-            }
+            case Physics::ShapeType::Sphere:
+                {
+                    auto sphereConfig = static_cast<const Physics::SphereShapeConfiguration&>(primitiveShapeConfig);
+                    AZStd::vector<AZ::Vector3> points;
+
+                    const AZ::u8 numLayers = 2 * subdivisionLevelClamped;
+                    const AZ::u8 numPerLayer = 4 * subdivisionLevelClamped;
+                    points.reserve((numLayers - 1) * numPerLayer + 2);
+                    points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(sphereConfig.m_radius)));
+                    points.push_back(applyColliderOffset(AZ::Vector3::CreateAxisZ(-sphereConfig.m_radius)));
+
+                    for (AZ::u8 layerIndex = 1; layerIndex < numLayers; layerIndex++)
+                    {
+                        const float theta = layerIndex * AZ::Constants::Pi / aznumeric_cast<float>(numLayers);
+                        const float layerRadius = sphereConfig.m_radius * AZ::Sin(theta);
+                        const float layerHeight = sphereConfig.m_radius * AZ::Cos(theta);
+                        for (AZ::u8 radialIndex = 0; radialIndex < numPerLayer; radialIndex++)
+                        {
+                            const float phi = radialIndex * AZ::Constants::TwoPi / aznumeric_cast<float>(numPerLayer);
+                            points.push_back(applyColliderOffset(AZ::Vector3(
+                                layerRadius * AZ::Cos(phi), layerRadius * AZ::Sin(phi), layerHeight)));
+                        }
+                    }
+
+                    shapeConfig.m_vertexData = &points;
+                    shapeConfig.m_vertexCount = points.size();
+                    return points;
+                }
             case Physics::ShapeType::Cylinder:
-                AZ_Error("Box3D Utils", false, "CreateConvexPointsFromPrimitive was called with a cylinder shape configuration.")
+                AZ_Error("Box3D Utils", false,
+                         "CreateConvexPointsFromPrimitive was called with a cylinder shape configuration.")
                 return {};
             // case Physics::ShapeType::ConvexHull:
             //     return static_cast<const Physics::ConvexHullShapeConfiguration&>(primitiveShapeConfig);
             // case Physics::ShapeType::CookedMesh:
             //     return static_cast<const Physics::CookedMeshShapeConfiguration&>(primitiveShapeConfig);
             default:
-                AZ_Error("Box3D Utils", false, "CreateConvexPointsFromPrimitive was called with a non-primitive shape configuration.")
+                AZ_Error("Box3D Utils", false,
+                         "CreateConvexPointsFromPrimitive was called with a non-primitive shape configuration.")
                 return {};
             }
         }
-        
+
         // Returns a point list of the frustum extents based on the supplied frustum parameters.
-        AZStd::optional<AZStd::vector<AZ::Vector3>> CreatePointsAtFrustumExtents(float height, float bottomRadius, float topRadius, AZ::u8 subdivisions)
+        AZStd::optional<AZStd::vector<AZ::Vector3>> CreatePointsAtFrustumExtents(
+            float height, float bottomRadius, float topRadius, AZ::u8 subdivisions)
         {
             AZStd::vector<AZ::Vector3> points;
 
@@ -615,7 +652,8 @@ namespace B3
 
             if (subdivisions < MinFrustumSubdivisions || subdivisions > MaxFrustumSubdivisions)
             {
-                AZ_Error("Box3D", false, "Frustum subdivision count %u is not in [%u, %u] range", subdivisions, MinFrustumSubdivisions, MaxFrustumSubdivisions)
+                AZ_Error("Box3D", false, "Frustum subdivision count %u is not in [%u, %u] range", subdivisions,
+                         MinFrustumSubdivisions, MaxFrustumSubdivisions)
                 return {};
             }
 
@@ -634,6 +672,5 @@ namespace B3
 
             return points;
         }
-
     }
 }

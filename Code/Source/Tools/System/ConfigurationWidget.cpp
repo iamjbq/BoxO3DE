@@ -112,4 +112,4 @@ namespace B3
     }
 }
 
-#include <Tools/System/moc_ConfigurationWidget.cpp>
+// #include <Tools/System/moc_ConfigurationWidget.cpp>

@@ -27,7 +27,7 @@ namespace B3
             m_checkBox->setContentsMargins(0, 0, 0, 0);
             m_checkBox->setEnabled(!cell.row.m_readOnly);
 
-            connect(m_checkBox, &QCheckBox::stateChanged, this, &Cell::OnCheckboxChanged);
+            connect(m_checkBox, &QCheckBox::checkStateChanged, this, &Cell::OnCheckboxChanged);
 
             QHBoxLayout* layout = new QHBoxLayout();
             layout->setAlignment(Qt::AlignHCenter);
@@ -585,4 +585,4 @@ namespace B3
     } // namespace Editor
 } // namespace B3
 
-#include <Tools/System/moc_CollisionGroupsWidget.cpp>
+// #include <Tools/System/moc_CollisionGroupsWidget.cpp>

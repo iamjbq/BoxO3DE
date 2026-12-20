@@ -18,7 +18,7 @@ namespace B3
                 constexpr const char* ToolTip = "The entity behaves as a non-movable rigid body in Box3D.";
                 constexpr const char* HelpPageURL = "https://github.com/erincatto/box3d/blob/main/docs/simulation.md";
 
-                editContext->Class<EditorStaticRigidBodyComponent>("Box3D Static Rigid Body", ToolTip)
+                editContext->Class<EditorStaticRigidBodyComponent>("Static Rigid Body", ToolTip)
                     ->ClassElement(AZ::Edit::ClassElements::EditorData, "")
                     ->Attribute(AZ::Edit::Attributes::Category, "Box3D")
                     ->Attribute(AZ::Edit::Attributes::Icon, "Icons/Components/PhysXStaticRigidBody.svg")

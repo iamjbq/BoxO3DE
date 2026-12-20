@@ -86,4 +86,4 @@ namespace B3
     } // Editor
 } // B3
 
-#include <Tools/System/moc_SettingsWidget.cpp>
+// #include <Tools/System/moc_SettingsWidget.cpp>

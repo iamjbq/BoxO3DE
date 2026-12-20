@@ -10,6 +10,7 @@
 #include <System/Box3DSystem.h>
 #include <BoxO3DE/Configuration/Box3DConfiguration.h>
 #include <BoxO3DE/BoxO3DETypeIds.h>
+#include <Clients/Shape.h>
 
 #include "BoxO3DE/Material/Box3DMaterialConfiguration.h"
 
