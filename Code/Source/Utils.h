@@ -115,5 +115,19 @@ namespace B3
         //! @return Either a valid point list or none if any of the arguements are invalid.
         //!
         AZStd::optional<AZStd::vector<AZ::Vector3>> CreatePointsAtFrustumExtents(float height, float bottomRadius, float topRadius, AZ::u8 subdivisions);
+        
+        namespace Geometry
+        {
+            using PointList = AZStd::vector<AZ::Vector3>;
+
+            //! Generates a list of points on a box.
+            PointList GenerateBoxPoints(const AZ::Vector3& min, const AZ::Vector3& max);
+
+            //! Generates a list of points on the surface of a sphere.
+            PointList GenerateSpherePoints(float radius);
+
+            //! Generates a list of points on the surface of a cylinder.
+            PointList GenerateCylinderPoints(float height, float radius);
+        } // namespace Geometry
     }
 }

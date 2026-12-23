@@ -171,6 +171,7 @@ if(PAL_TRAIT_BUILD_HOST_TOOLS)
                 Source
         BUILD_DEPENDENCIES
             PUBLIC
+                3rdParty::poly2tri
                 AZ::AzCore
                 AZ::AzFramework
                 AZ::AssetBuilderSDK
@@ -182,8 +183,8 @@ if(PAL_TRAIT_BUILD_HOST_TOOLS)
                 AZ::AzToolsFramework
                 ${gem_name}.Private.Object
                 Gem::CommonFeaturesAtom.Static
-            PRIVATE
                 box3d::box3d
+            PRIVATE
         RUNTIME_DEPENDENCIES
             AZ::SceneCore
     )

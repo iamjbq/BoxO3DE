@@ -6,6 +6,7 @@
 #include <Clients/BoxColliderComponent.h>
 #include <Clients/SphereColliderComponent.h>
 #include <Clients/CapsuleColliderComponent.h>
+#include <Clients/ShapeColliderComponent.h>
 
 namespace B3
 {
@@ -19,7 +20,8 @@ namespace B3
             BaseColliderComponent::CreateDescriptor(),
             BoxColliderComponent::CreateDescriptor(),
             SphereColliderComponent::CreateDescriptor(),
-            CapsuleColliderComponent::CreateDescriptor()
+            CapsuleColliderComponent::CreateDescriptor(),
+            ShapeColliderComponent::CreateDescriptor(),
         };
 
         return descriptors;

@@ -10,7 +10,8 @@
 
 // #include <Tools/System/InertiaPropertyHandler.h>
 // #include <Source/EditorMeshColliderComponent.h>
-#include <Tools/EditorShapeColliderComponent.h>
+// #include <Tools/EditorShapeColliderComponent.h>
+#include <Tools/EditorColliderComponent.h>
 #include <Tools/BoxO3DEEditorSystemComponent.h>
 #include <Tools/System/EditorWindow.h>
 #include <Tools/System/KinematicDescriptionDialog.h>
@@ -32,7 +33,7 @@ namespace B3
 
             const bool hasNonUniformScaleComponent = AZ::NonUniformScaleRequestBus::FindFirstHandler(entity->GetId()) != nullptr;
 
-            for (const EditorShapeColliderComponent* collider : entity->FindComponents<EditorShapeColliderComponent>())
+            for (const EditorColliderComponent* collider : entity->FindComponents<EditorColliderComponent>())
             {
                 const EditorProxyShapeConfig& shapeConfigurationProxy = collider->GetShapeConfiguration();
                 const Physics::ShapeConfiguration& shapeConfiguration = shapeConfigurationProxy.GetCurrent();

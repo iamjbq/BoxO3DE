@@ -33,7 +33,7 @@ namespace B3
         // AZ::u8 m_solverPositionIterations = 4; //!< Higher values can improve stability at the cost of performance.
         // AZ::u8 m_solverVelocityIterations = 1; //!< Higher values can improve stability at the cost of performance.
     };
-
+    
     AZ_PUSH_DISABLE_WARNING(4996, "-Wdeprecated-declarations")
 
     /// Box3D specific implementation of generic physics API RigidBody class.

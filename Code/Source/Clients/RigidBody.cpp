@@ -39,7 +39,7 @@ namespace B3
                 || type == b3_capsuleShape;
         }
     }
-
+    
     void RigidBodyConfiguration::Reflect(AZ::ReflectContext* context)
     {
         if (auto* serializeContext = azrtti_cast<AZ::SerializeContext*>(context))

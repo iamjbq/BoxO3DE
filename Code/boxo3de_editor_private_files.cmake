@@ -14,6 +14,8 @@ set(FILES
     Source/Tools/EditorStaticRigidBodyComponent.h
     Source/Tools/EditorRigidBodyComponent.cpp
     Source/Tools/EditorRigidBodyComponent.h
+    Source/Tools/EditorColliderComponent.cpp
+    Source/Tools/EditorColliderComponent.h 
     Source/Tools/EditorShapeColliderComponent.cpp
     Source/Tools/EditorShapeColliderComponent.h
     
@@ -55,6 +57,8 @@ set(FILES
     Source/Tools/System/ColliderComponentModeBus.h
     Source/Tools/System/DebugDraw.cpp
     Source/Tools/System/DebugDraw.h
+    Source/Tools/System/PolygonPrismMeshUtils.cpp
+    Source/Tools/System/PolygonPrismMeshUtils.h
         
     Source/Tools/System/ComponentModes/ColliderAssetScaleMode.cpp
     Source/Tools/System/ComponentModes/ColliderAssetScaleMode.h

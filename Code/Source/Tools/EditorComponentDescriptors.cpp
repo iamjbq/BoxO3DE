@@ -3,6 +3,7 @@
 #include <Tools/System/Box3DEditorSettingsRegistryManager.h>
 #include <Tools/EditorStaticRigidBodyComponent.h>
 #include <Tools/EditorRigidBodyComponent.h>
+#include <Tools/EditorColliderComponent.h>
 #include <Tools/EditorShapeColliderComponent.h>
 
 namespace B3
@@ -15,6 +16,7 @@ namespace B3
             BoxO3DESystemComponent::CreateDescriptor(),
             EditorStaticRigidBodyComponent::CreateDescriptor(),
             EditorRigidBodyComponent::CreateDescriptor(),
+            EditorColliderComponent::CreateDescriptor(),
             EditorShapeColliderComponent::CreateDescriptor()
         };
 

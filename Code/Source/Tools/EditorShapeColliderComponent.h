@@ -1,26 +1,20 @@
 
 #pragma once
 
+#include <AzCore/std/smart_ptr/make_shared.h>
 #include <AzCore/Component/TransformBus.h>
 #include <AzCore/Component/NonUniformScaleBus.h>
-#include <AzCore/Math/Quaternion.h>
-
-#include <AzFramework/Physics/Common/PhysicsEvents.h>
+#include <AzFramework/Physics/Shape.h>
 #include <AzFramework/Physics/Components/SimulatedBodyComponentBus.h>
-#include <AzFramework/Physics/ShapeConfiguration.h>
-#include <AzFramework/Visibility/BoundsBus.h>
-
-#include <AzToolsFramework/API/ComponentEntitySelectionBus.h>
-#include <AzToolsFramework/ComponentMode/ComponentModeDelegate.h>
-#include <AzToolsFramework/Manipulators/BoxManipulatorRequestBus.h>
-#include <AzToolsFramework/Manipulators/ShapeManipulatorRequestBus.h>
+#include <AzFramework/Physics/Common/PhysicsEvents.h>
+#include <AzFramework/Physics/Common/PhysicsTypes.h>
+#include <AzToolsFramework/API/ToolsApplicationAPI.h>
 #include <AzToolsFramework/ToolsComponents/EditorComponentBase.h>
-
 #include <BoxO3DE/ColliderShapeBus.h>
-#include <BoxO3DE/EditorColliderComponentRequestBus.h>
-#include <Clients/Shape.h>
-
 #include <Tools/System/DebugDraw.h>
+#include <Tools/System/PolygonPrismMeshUtils.h>
+#include <LmbrCentral/Shape/ShapeComponentBus.h>
+#include <LmbrCentral/Shape/PolygonPrismShapeComponentBus.h>
 
 namespace AzPhysics
 {
@@ -30,181 +24,101 @@ namespace AzPhysics
 
 namespace B3
 {
-    // //! Edit context wrapper for cylinder specific parameters and cached geometry.
-    // struct EditorProxyCylinderShapeConfig
-    // {
-    //     AZ_CLASS_ALLOCATOR(EditorProxyCylinderShapeConfig, AZ::SystemAllocator);
-    //     AZ_TYPE_INFO(EditorProxyCylinderShapeConfig, "{1EBDE161-A56D-4DE5-B855-A5C16ED124A8}");
-    //     static void Reflect(AZ::ReflectContext* context);
-    //
-    //     //! Cylinder specific parameters.
-    //     float m_height = Physics::ShapeConstants::DefaultCylinderHeight;
-    //     float m_radius = Physics::ShapeConstants::DefaultCylinderRadius;
-    //
-    //     //! Configuration stores the convex geometry for the cylinder and shape scale.
-    //     Physics::ConvexHullShapeConfiguration m_configuration;
-    // };
-    
-    // AZ::u8 m_subdivisionCount = Physics::ShapeConstants::DefaultCylinderSubdivisionCount;
+    class StaticRigidBody;
 
-    //! Proxy container for only displaying a specific shape configuration depending on the shapeType selected.
-    struct EditorProxyShapeConfig
+    enum class ShapeType
     {
-        AZ_CLASS_ALLOCATOR(EditorProxyShapeConfig, AZ::SystemAllocator);
-        AZ_TYPE_INFO(EditorProxyShapeConfig, "{B7D9FB6F-8A23-43E4-B56E-09E0579A2FF2}");
-        static void Reflect(AZ::ReflectContext* context);
-
-        EditorProxyShapeConfig() = default;
-        EditorProxyShapeConfig(const Physics::ShapeConfiguration& shapeConfiguration);
-        
-        Physics::ShapeType m_shapeType = Physics::ShapeType::Box; //!< Edit-time shape type
-        Physics::SphereShapeConfiguration m_sphere;
-        Physics::BoxShapeConfiguration m_box;
-        Physics::CapsuleShapeConfiguration m_capsule;
-        B3::CylinderShapeConfiguration m_cylinder;
-        bool m_hasNonUniformScale = false; //!< Whether there is a non-uniform scale component on this entity.
-        AZ::u8 m_subdivisionLevel = 4; //!< The level of subdivision if a primitive shape is replaced with a convex mesh due to scaling.
-        Physics::CookedMeshShapeConfiguration m_cookedMesh;
-
-        bool IsSphereConfig() const;
-        bool IsBoxConfig() const;
-        bool IsCapsuleConfig() const;
-        bool IsCylinderConfig() const;
-        Physics::ShapeConfiguration& GetCurrent();
-        const Physics::ShapeConfiguration& GetCurrent() const;
-
-        AZStd::shared_ptr<Physics::ShapeConfiguration> CloneCurrent() const;
-
-        bool IsNonUniformlyScaledPrimitive() const;
-
-    private:
-        bool ShowingSubdivisionLevel() const;
-        AZ::u32 OnShapeTypeChanged();
-        AZ::u32 OnConfigurationChanged();
-
-        Physics::ShapeType m_lastShapeType = Physics::ShapeType::Box;
+        None,
+        Box,
+        Capsule,
+        Sphere,
+        PolygonPrism,
+        Cylinder,
+        QuadDoubleSided,
+        QuadSingleSided,
+        Unsupported
     };
 
-    //! Editor Box3D Primitive Shape Collider Component.
+    //! Cached data for generating sample points inside the attached shape.
+    struct GeometryCache
+    {
+        float m_height = 1.0f; //!< Caches height for capsule, cylinder and polygon prism shapes.
+        float m_radius = 1.0f; //!< Caches radius for capsule, cylinder and sphere shapes.
+        AZ::Vector3 m_boxDimensions = AZ::Vector3::CreateOne(); //!< Caches dimensions for box shapes.
+        AZStd::vector<AZ::Vector3> m_cachedSamplePoints; //!< Stores a cache of points sampled from the shape interior.
+        bool m_cachedSamplePointsDirty = true; //!< Marks whether the cached sample points need to be recalculated.
+    };
+    //! Editor Box3D Shape Collider Component.
+    //! This component is used together with a shape component, and uses the shape information contained in that
+    //! component to create geometry in the Box3D simulation.
     class EditorShapeColliderComponent
         : public AzToolsFramework::Components::EditorComponentBase
-        , public AzToolsFramework::EditorComponentSelectionRequestsBus::Handler
-        , protected DebugDraw::DisplayCallback
         , protected AzToolsFramework::EntitySelectionEvents::Bus::Handler
-        , private AzToolsFramework::BoxManipulatorRequestBus::Handler
-        , private AzToolsFramework::ShapeManipulatorRequestBus::Handler
         , private AZ::TransformNotificationBus::Handler
+        , protected DebugDraw::DisplayCallback
+        , protected LmbrCentral::ShapeComponentNotificationsBus::Handler
         , private B3::ColliderShapeRequestBus::Handler
-        , private B3::EditorColliderComponentRequestBus::Handler
-        , private B3::EditorPrimitiveColliderComponentRequestBus::Handler
-        , private AzPhysics::SimulatedBodyComponentRequestsBus::Handler
-        , public AzFramework::BoundsRequestBus::Handler
+        , protected AzPhysics::SimulatedBodyComponentRequestsBus::Handler
     {
     public:
-        AZ_EDITOR_COMPONENT(EditorShapeColliderComponent, "{D1480E95-E818-44FF-B542-593BCFD00CEB}");
-
+        AZ_EDITOR_COMPONENT(EditorShapeColliderComponent, "{EB22BD47-E189-4289-B4AE-921F5F973B18}",
+            AzToolsFramework::Components::EditorComponentBase);
         static void Reflect(AZ::ReflectContext* context);
         static void GetProvidedServices(AZ::ComponentDescriptor::DependencyArrayType& provided);
         static void GetRequiredServices(AZ::ComponentDescriptor::DependencyArrayType& required);
-        static void GetDependentServices(AZ::ComponentDescriptor::DependencyArrayType& dependent);
+        static void GetIncompatibleServices(AZ::ComponentDescriptor::DependencyArrayType& incompatible);
 
-        EditorShapeColliderComponent() = default;
-        EditorShapeColliderComponent(
-            const Physics::ColliderConfiguration& colliderConfiguration,
-            const Physics::ShapeConfiguration& shapeConfiguration);
+        EditorShapeColliderComponent();
 
-        const EditorProxyShapeConfig& GetShapeConfiguration() const;
-        const Physics::ColliderConfiguration& GetColliderConfiguration() const;
+        const AZStd::vector<AZ::Vector3>& GetSamplePoints() const;
+
+        // These functions are made virtual because we call them from other modules
+        virtual const Physics::ColliderConfiguration& GetColliderConfiguration() const;
+        virtual const AZStd::vector<AZStd::shared_ptr<Physics::ShapeConfiguration>>& GetShapeConfigurations() const;
+
+        //! Returns a collider configuration with the entity scale applied to the collider position.
+        //! Non-uniform scale is not applied here, because it is already stored in the collider position.
         Physics::ColliderConfiguration GetColliderConfigurationScaled() const;
-        Physics::ColliderConfiguration GetColliderConfigurationNoOffset() const;
 
-        bool IsDebugDrawDisplayFlagEnabled() const;
-
-        // BoundsRequestBus overrides ...
-        AZ::Aabb GetWorldBounds() const override;
-        AZ::Aabb GetLocalBounds() const override;
-
-        // EditorComponentSelectionRequestsBus overrides ...
-        AZ::Aabb GetEditorSelectionBoundsViewport(const AzFramework::ViewportInfo& viewportInfo) override;
-        bool EditorSelectionIntersectRayViewport(
-            const AzFramework::ViewportInfo& viewportInfo, const AZ::Vector3& src, const AZ::Vector3& dir, float& distance) override;
-        bool SupportsEditorRayIntersect() override;
-
+        // EditorComponentBase
         void BuildGameEntity(AZ::Entity* gameEntity) override;
-
     private:
-        AZ_DISABLE_COPY_MOVE(EditorShapeColliderComponent);
+        void UpdateCachedSamplePoints() const;
+        void CreateStaticEditorCollider();
+        AZ::u32 OnConfigurationChanged();
+        void UpdateShapeConfigs();
+        void UpdateBoxConfig(const AZ::Vector3& scale);
+        void UpdateQuadConfig(const AZ::Vector3& scale);
+        void UpdateCapsuleConfig(const float scale);
+        void UpdateSphereConfig(const float scale);
+        void UpdateCylinderConfig(const float scale);
+        void UpdatePolygonPrismDecomposition();
+        void UpdatePolygonPrismDecomposition(const AZ::PolygonPrismPtr polygonPrismPtr);
 
-        // AZ::Component overrides ...
-        void Init() override;
+        // Helper function to set a specific shape configuration
+        template<typename ConfigType>
+        void SetShapeConfig(ShapeType shapeType, const ConfigType& shapeConfig);
+        void RefreshUiProperties();
+
+        AZ::u32 OnSubdivisionCountChange();
+        AZ::Crc32 SubdivisionCountVisibility() const;
+        void OnSingleSidedChange();
+        AZ::Crc32 SingleSidedVisibility() const;
+
+        // AZ::Component
         void Activate() override;
         void Deactivate() override;
 
-        void UpdateShapeConfiguration();
-
-        // AzToolsFramework::EntitySelectionEvents overrides ...
+        // AzToolsFramework::EntitySelectionEvents
         void OnSelected() override;
         void OnDeselected() override;
 
-        // DisplayCallback overrides ...
-        void Display(const AzFramework::ViewportInfo& viewportInfo,
-            AzFramework::DebugDisplayRequests& debugDisplay) const override;
-
-        void DisplayCylinderCollider(AzFramework::DebugDisplayRequests& debugDisplay) const;
-        void DisplayUnscaledPrimitiveCollider(AzFramework::DebugDisplayRequests& debugDisplay) const;
-        void DisplayScaledPrimitiveCollider(AzFramework::DebugDisplayRequests& debugDisplay) const;
-
-        // TransformBus overrides ...
+        // TransformBus
         void OnTransformChanged(const AZ::Transform& local, const AZ::Transform& world) override;
 
-        // non-uniform scale handling
-        void OnNonUniformScaleChanged(const AZ::Vector3& nonUniformScale);
+        // handling for non-uniform scale
+        void OnNonUniformScaleChanged(const AZ::Vector3& scale);
 
-        // AzToolsFramework::BoxManipulatorRequestBus overrides ...
-        AZ::Vector3 GetDimensions() const override;
-        void SetDimensions(const AZ::Vector3& dimensions) override;
-        AZ::Transform GetCurrentLocalTransform() const override;
-
-        // AzToolsFramework::ShapeManipulatorRequestBus overrides ...
-        AZ::Vector3 GetTranslationOffset() const override;
-        void SetTranslationOffset(const AZ::Vector3& translationOffset) override;
-        AZ::Transform GetManipulatorSpace() const override;
-        AZ::Quaternion GetRotationOffset() const override;
-
-        // B3::ColliderShapeBus overrides ...
-        AZ::Aabb GetColliderShapeAabb() override;
-        bool IsTrigger() override;
-
-        // B3::EditorColliderComponentRequestBus overrides ...
-        void SetColliderOffset(const AZ::Vector3& offset) override;
-        AZ::Vector3 GetColliderOffset() const override;
-        void SetColliderRotation(const AZ::Quaternion& rotation) override;
-        AZ::Quaternion GetColliderRotation() const override;
-        AZ::Transform GetColliderWorldTransform() const override;
-        Physics::ShapeType GetShapeType() const override;
-        
-        // B3::EditorPrimitiveColliderComponentRequestBus overrides ...
-        void SetShapeType(Physics::ShapeType shapeType) override;
-        void SetBoxDimensions(const AZ::Vector3& dimensions) override;
-        AZ::Vector3 GetBoxDimensions() const override;
-        void SetSphereRadius(float radius) override;
-        float GetSphereRadius() const override;
-        void SetCapsuleRadius(float radius) override;
-        float GetCapsuleRadius() const override;
-        void SetCapsuleHeight(float height) override;
-        float GetCapsuleHeight() const override;
-        void SetCylinderRadius(float radius) override;
-        float GetCylinderRadius() const override;
-        void SetCylinderHeight(float height) override;
-        float GetCylinderHeight() const override;
-        void SetCylinderSubdivisionCount(AZ::u8 subdivisionCount) override;
-        AZ::u8 GetCylinderSubdivisionCount() const override;
-
-        AZ::Transform GetColliderLocalTransform() const;
-
-        AZ::u32 OnConfigurationChanged();
-        void UpdateShapeConfigurationScale();
-        
         // AzPhysics::SimulatedBodyComponentRequestsBus::Handler overrides ...
         void EnablePhysics() override;
         void DisablePhysics() override;
@@ -214,38 +128,66 @@ namespace B3
         AzPhysics::SimulatedBodyHandle GetSimulatedBodyHandle() const override;
         AzPhysics::SceneQueryHit RayCast(const AzPhysics::RayCastRequest& request) override;
 
-        // Update the cylinder collider convex hulls as cooked mesh configs which hold b3HullData*
-        void UpdateSphereCookedMesh();
-        void UpdateCapsuleCookedMesh();
-        void UpdateCylinderCookedMesh();
+        // LmbrCentral::ShapeComponentNotificationBus
+        void OnShapeChanged(LmbrCentral::ShapeComponentNotifications::ShapeChangeReasons changeReason) override;
 
-        void UpdateCollider();
-        void CreateStaticEditorCollider();
+        // DisplayCallback
+        void Display(const AzFramework::ViewportInfo& viewportInfo,
+            AzFramework::DebugDisplayRequests& debugDisplay) const override;
 
-        void BuildDebugDrawMesh() const;
+        // ColliderShapeRequestBus
+        AZ::Aabb GetColliderShapeAabb() override;
+        bool IsTrigger() override;
 
-        EditorProxyShapeConfig m_proxyShapeConfiguration;
-        Physics::ColliderConfiguration m_configuration;
+        void UpdateTriggerSettings();
+        void UpdateSingleSidedSettings();
+        void UpdateTranslationOffset();
 
-        using ComponentModeDelegate = AzToolsFramework::ComponentModeFramework::ComponentModeDelegate;
-        ComponentModeDelegate m_componentModeDelegate; //!< Responsible for detecting ComponentMode activation
-                                                       //!< and creating a concrete ComponentMode.
-
+        Physics::ColliderConfiguration m_colliderConfig; //!< Stores collision layers, whether the collider is a trigger, etc.
+        DebugDraw::Collider m_colliderDebugDraw; //!< Handles drawing the collider based on global and local
         AzPhysics::SceneInterface* m_sceneInterface = nullptr;
         AzPhysics::SceneHandle m_editorSceneHandle = AzPhysics::InvalidSceneHandle;
-        AzPhysics::SimulatedBodyHandle m_editorBodyHandle = AzPhysics::InvalidSimulatedBodyHandle;
-
-        DebugDraw::Collider m_colliderDebugDraw;
+        AzPhysics::SimulatedBodyHandle m_editorBodyHandle = AzPhysics::InvalidSimulatedBodyHandle; //!< Handle to the body in the editor physics scene if there is no rigid body component.
+        bool m_shapeTypeWarningIssued = false; //!< Records whether a warning about unsupported shapes has been previously issued.
+        PolygonPrismMeshUtils::Mesh2D m_mesh; //!< Used for storing decompositions of the polygon prism.
+        AZStd::vector<AZStd::shared_ptr<Physics::ShapeConfiguration>> m_shapeConfigs; //!< Stores the physics shape configuration(s).
+        bool m_simplePolygonErrorIssued = false; //!< Records whether an error about invalid polygon prisms has been previously raised.
+        ShapeType m_shapeType = ShapeType::None; //!< Caches the current type of shape.
+        //! Default number of subdivisions in the Box3D geometry representation.
+        //! @note 16 is the number of subdivisions in the debug cylinder that is loaded as a mesh (not generated procedurally)
+        AZ::u8 m_subdivisionCount = 16; 
+        mutable GeometryCache m_geometryCache; //!< Cached data for generating sample points inside the attached shape.
+        AZStd::optional<bool> m_previousIsTrigger; //!< Stores the previous trigger setting if the shape is changed to one which does not support triggers.
+        bool m_singleSided = false; //!< Used for 2d shapes like quad which may be treated as either single or doubled sided.
+        AZStd::optional<bool> m_previousSingleSided; //!< Stores the previous single sided setting when unable to support single-sided shapes (such as when used with a dynamic rigid body).
 
         AzPhysics::SystemEvents::OnConfigurationChangedEvent::Handler m_box3DConfigChangedHandler;
         AZ::Transform m_cachedWorldTransform;
-
         AZ::NonUniformScaleChangedEvent::Handler m_nonUniformScaleChangedHandler; //!< Responds to changes in non-uniform scale.
-        bool m_hasNonUniformScale = false; //!< Whether there is a non-uniform scale component on this entity.
-        AZ::Vector3 m_cachedNonUniformScale = AZ::Vector3::CreateOne(); //!< Caches the current non-uniform scale.
-        mutable AZStd::optional<Physics::CookedMeshShapeConfiguration> m_scaledPrimitive; //!< Approximation for non-uniformly scaled primitive.
-        AZ::Aabb m_cachedAabb = AZ::Aabb::CreateNull(); //!< Cache the Aabb to avoid recalculating it.
-        bool m_cachedAabbDirty = true; //!< Track whether the cached Aabb needs to be recomputed.
+        AZ::Vector3 m_currentNonUniformScale = AZ::Vector3::CreateOne(); //!< Caches the current non-uniform scale.
     };
 
+    template<typename ConfigType>
+    void EditorShapeColliderComponent::SetShapeConfig(ShapeType shapeType, const ConfigType& shapeConfig)
+    {
+        if (m_shapeType != shapeType)
+        {
+            m_shapeConfigs.clear();
+            m_shapeType = shapeType;
+        }
+
+        if (m_shapeConfigs.empty())
+        {
+            m_shapeConfigs.emplace_back(AZStd::make_shared<ConfigType>(shapeConfig));
+        }
+        else
+        {
+            AZ_Assert(m_shapeConfigs.back()->GetShapeType() == shapeConfig.GetShapeType(),
+                "Expected Physics shape configuration with shape type %d but found one with shape type %d.",
+                static_cast<int>(shapeConfig.GetShapeType()), static_cast<int>(m_shapeConfigs.back()->GetShapeType()));
+            ConfigType& configuration =
+                static_cast<ConfigType&>(*m_shapeConfigs.back());
+            configuration = shapeConfig;
+        }
+    }
 } // namespace B3

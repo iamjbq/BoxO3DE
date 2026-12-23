@@ -1,6 +1,7 @@
 
 set(FILES
     Include/BoxO3DE/Configuration/Box3DConfiguration.h
+    Include/BoxO3DE/SystemComponentBus.h
     Include/BoxO3DE/MathConversions.h
     Include/BoxO3DE/UserDataTypes.h
     Include/BoxO3DE/UserDataTypes.inl
@@ -49,6 +50,8 @@ set(FILES
     Source/Clients/CapsuleColliderComponent.h
     Source/Clients/SphereColliderComponent.cpp
     Source/Clients/SphereColliderComponent.h
+    Source/Clients/ShapeColliderComponent.cpp
+    Source/Clients/ShapeColliderComponent.h
         
     Source/Configuration/Box3DConfiguration.cpp
     Source/Configuration/Box3DSettingsRegistryManager.cpp
